@@ -978,7 +978,11 @@ planning would underestimate how often unusually high-activity days occur.
 
 - Aftershocks and swarms violate independence 
 
-- Non-constant rate over time: Changing activity, magnitude thresholds, network changes, triggered events
+- Non-constant rate over time: Changing activity, magnitude thresholds, network changes, triggered events 
+
+- Poisson might still be a could be a good model 
+- Maybe some data aggregation or some grouping prior to fitting to model 
+- Earthquakes 
 
 ## Reflection (cont.) 
 
