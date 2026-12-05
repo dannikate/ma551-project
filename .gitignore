@@ -1,3 +1,6 @@
+# Local, system-generated 
+.DS_Store
+
 # History files
 .Rhistory
 .Rapp.history
