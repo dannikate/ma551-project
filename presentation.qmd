@@ -1,0 +1,995 @@
+---
+title: "Project 1: Modeling Daily Earthquake Counts with a Poisson Distribution"
+subtitle: "MA551 - Intro. to Probability Theory (Fall 2026)"
+author: "Group 1: Naomi, Mark, Dannika, Tim"
+shortauthor: "Group 1: Naomi, Mark, Dannika, Tim"
+institute: "University of Guam | Data Science"
+format: 
+    beamer:
+        colortheme: whale
+        navigation: horizontal
+        include-in-header:
+          text: |
+            \setbeamercolor{footline}{use=structure,fg=white,bg=structure.fg}
+            \setbeamertemplate{footline}{%
+              \leavevmode%
+              \hbox{%
+                \begin{beamercolorbox}[wd=.35\paperwidth,ht=2.5ex,dp=1ex,left,leftskip=1em]{footline}
+                  \insertshortauthor
+                \end{beamercolorbox}%
+                \begin{beamercolorbox}[wd=.55\paperwidth,ht=2.5ex,dp=1ex,center]{footline}
+                  \insertshorttitle
+                \end{beamercolorbox}%
+                \begin{beamercolorbox}[wd=.1\paperwidth,ht=2.5ex,dp=1ex,right,rightskip=1em]{footline}
+                  \insertframenumber{} / \inserttotalframenumber
+                \end{beamercolorbox}}%
+              \vskip0pt%
+            }
+editor: visual
+---
+
+## Modeling Daily Earthquake Counts with a Poisson Distribution
+
+The **United States Geological Survey (USGS)** maintains a public database of earthquakes occurring around the world. In this project, you will investigate whether the number of earthquakes occurring each day can be modeled by a Poisson distribution. Let
+
+$$ 
+X = \text{the number of earth quakes recorded worldwide in one day}
+$$
+
+Recall that if $X$ follows a Poisson distribution with parameter $\lambda$ then
+
+$$
+P(X = x) = \dfrac{e^\lambda \lambda^x}{x!}, x = 0, 1, 2, ...
+$$ and
+
+$$
+E(X) = \lambda, Var(X) = \lambda
+$$
+
+## Understanding the Data
+
+::: {.content-hidden when-format="beamer"}
+Part 1, Questions 1-4
+::: 
+
+In this study, the **event** is the number of earthquakes around the world recorded by USGS between Nov 4, 2026 to Dec 4, 2026 (31 calendar days). It includes earthquakes of all magnitudes and is grouped according to the date of the quake's occurence.
+
+We define the **random variable** $X$ as the number of earthquakes recorded worldwide in a single day. The support of $X$ is $0, 1, 2, ...$
+
+## Understanding the Data (cont.)
+
+### The Poisson Distribution
+
+The Poisson distribution models the number of events that occur within a fixed time interval when events occur at some average rate and the number of events occurring in non-overlapping time intervals is independent.
+
+**Naomi**: Additionally,the probability of multiple events occurring within a suﬀiciently small time interval is negligible relative to the probability of a single event.
+
+**Mark**: Earthquakes are non-continuous events happening over continuous time, there are many possible times but each is individually rare.
+
+**Dannika**: The USGS records the number of earthquakes (event, r.v. X) in a single day (time period) which is apt for modeling with the Poisson distribution.
+
+## Understanding the Data (cont.)
+
+### Model Assumptions 
+
+- Events occur one at a time 
+- Events occur independently 
+- Average rate $\lambda$ is constant over time 
+- The number of events occurring in non-overlapping time intervals is independent
+
+::: {.content-hidden when-format="beamer"}
+## Data and R Code
+
+### Libraries
+
+```{r}
+#| eval: false
+
+# run this block if not already installed
+install.packages(c("here", "readr", "tidyverse", "dplyr", "lubridate", "stringr", "ggplot2", "gt", "knitr", "kableExtra"))
+```
+
+```{r}
+# environment 
+library(here)
+library(readr)
+
+# cleaning 
+library(tidyverse)
+library(dplyr)
+library(lubridate)
+library(stringr)
+
+# visualization: plots and charts
+library(ggplot2)
+library(gt)
+library(knitr)
+library(kableExtra)
+```
+
+### Import Data
+
+```{r}
+#| eval: false
+
+# url to obtain earthquake date (rolling time interval)
+url <- "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_month.csv"
+
+# retrieve data from url 
+earthquakes <- read_csv("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_month.csv")
+```
+
+```{r}
+# retrieve data from csv (fixed time interval)
+earthquakes <- read_csv(here("data", "earthquake_data_2026-12-04.csv"))
+```
+
+```{r}
+# extract date from timestamp
+earthquakes$date <- as.Date(earthquakes$time)
+
+# examine date range
+range(earthquakes$date)
+```
+
+```{r}
+# daily earthquake counts 
+daily_table <- table(earthquakes$date)
+daily_counts <- as.numeric(daily_table)
+```
+
+```{r}
+# convert table to df 
+daily_counts_df <- as.data.frame(daily_table)
+names(daily_counts_df) <- c("dates", "earthquakes")
+```
+
+```{r}
+# view table 
+gt(daily_counts_df) %>% tab_header(
+    title = "Daily Earthquake Counts"
+)
+```
+
+```{r}
+# export daily counts df as csv and rds 
+write_csv(daily_counts_df, here("data", "daily_counts.csv"))
+write_csv(daily_counts_df, here("data", "daily_counts.rds"))
+```
+:::
+
+## Estimating the Poisson Parameter
+
+::: {.content-hidden when-format="beamer"}
+Part 2, Questions 5-8
+::: 
+
+```{r}
+#| echo: true
+#| output: true 
+
+# sample mean of daily earthquake counts 
+x_bar <- mean(daily_counts)
+x_bar
+```
+
+```{r}
+#| echo: true
+#| output: true 
+
+# estimate poisson parameter 
+lambda_hat <- mean(daily_counts)
+lambda_hat
+```
+
+In this context, $\lambda$ describes the estimated mean (expected) number of earthquakes per day under the Poisson model. 
+
+The data shows that on average, there were about **318.1** earthquakes around the world recorded by USGS from Nov 4 to Dec 4, 2026.
+
+## Summary Statistics 
+
+::: {.content-hidden when-format="beamer"}
+Part 3, Questions 9-12
+::: 
+
+### Totals 
+
+```{r}
+#| echo: false
+#| output: false 
+#| eval: false
+
+# display totals per day
+daily_counts_df_tab <- daily_counts_df %>%
+    kable(
+        format = "latex",
+        booktabs = TRUE,
+        col.names = c("Date", "Total Earthquakes"),
+        align = c("l", "r"),
+        caption = "Daily Earthquake Counts") %>%
+    kable_styling(
+        latex_options = "hold_position", position = "center"
+    )
+daily_counts_df_tab
+```
+
+```{r}
+#| echo: false
+#| output: true
+
+# total dates and earthquakes 
+totals <- data.frame(
+    labels = c("Days", "Earthquakes"),
+    totals = c(
+        length(daily_counts_df$dates),
+        sum(daily_counts_df$earthquakes)
+    )
+)
+
+# display total days and total quakes
+totals_tab <- totals %>%
+    kable(
+        format = "latex",
+        booktabs = TRUE,
+        col.names = NULL,
+        align = c("l", "r"),
+        caption = "Total \\# of Days and Earthquakes") %>%
+    kable_styling(
+        latex_options = "hold_position", position = "center"
+    )
+totals_tab
+```
+
+## Summary Statistics (cont.)
+
+### Sample Mean, Variance, and Standard Deviation 
+
+```{r}
+#| echo: true
+#| output: true 
+
+# sample variance 
+sample_var <- var(daily_counts)
+sample_sd <- sd(daily_counts)
+```
+
+```{r}
+#| echo: false
+#| output: true
+
+summary_stats <- data.frame(
+    statistic = c("Mean", "Variance", "Standard Deviation"),
+    value = c(x_bar, sample_var, sample_sd)
+)
+
+summary_stats_tab <- summary_stats %>% 
+    kable(
+        format = "latex",
+        booktabs = TRUE,
+        digits = 3,
+        col.names = c("Statistic", "Value"),
+        align = c("l", "r"),
+        caption = "Summary Statistics") %>%
+    kable_styling(
+        latex_options = "hold_position", position = "center"
+    )
+summary_stats_tab
+```
+
+```{r}
+#| eval: false
+
+# gt doesn't work when rending qmd to beamer pdf 
+gt(summary_stats) %>% tab_header(
+    title = "Summary Statistics"
+)
+```
+
+## Summary Statistics (cont.)
+
+### Five-Number Summary: Min, Max, Median, Quartiles 
+
+```{r}
+#| echo: true
+#| output: true
+summary(daily_counts)
+```
+
+### Filtering Results with Dates
+
+```{r}
+#| echo: false
+#| output: true
+
+min <- min(daily_counts)
+max <- max(daily_counts)
+med <- median(daily_counts)
+
+filtered_min_max_med <- daily_counts_df %>%
+    filter(
+        earthquakes == min | earthquakes == max | earthquakes == med
+    ) %>%
+    arrange(earthquakes)
+
+filtered_min_max_med_tab <- filtered_min_max_med %>%
+    kable(
+        format = "latex",
+        booktabs = TRUE,
+        col.names = c("Dates", "Number of Earthquakes"),
+        align = c("l", "r"),
+        caption = "Min, Median, Max with Dates") %>%
+    kable_styling(
+        latex_options = "hold_position", position = "center"
+    )
+filtered_min_max_med_tab
+```
+
+## Histogram of Daily Earthquake Counts
+
+::: {.content-hidden when-format="beamer"}
+Part 4, Questions 13-17
+::: 
+
+```{r}
+# given r code
+hist(daily_counts, 
+     col = "lightblue", 
+     main = "Daily Earthquake Counts", 
+     xlab = "Number of Earthquakes per Day")
+
+# add mean and median, respectively
+abline(v = x_bar, col = "red", lwd = 2)
+abline(v = med, col = "blue", lwd = 2, lty = 2)
+
+legend(
+    "topright",
+    legend = c("Mean", "Median"),
+    col = c("red", "blue"),
+    lty = c(1, 2),
+    lwd = 2)
+```
+
+## Histogram of Daily Earthquake Counts (cont.)
+
+### Histogram Description
+
+The histogram illustrates daily counts ranging from 1 to 480 earthquakes worldwide. Typically, most daily earthquakes center around 300 (mean = $318.1$, median = $322$). The long tail on one side highlight low-count days, pulling towards smaller values (left skewness). 
+
+```{r}
+#| eval: false
+
+# modified histogram using ggplot
+# uses daily_counts_df instead of daily_counts
+binwidth <- 20
+n <- nrow(daily_counts_df)
+
+ggplot(daily_counts_df, aes(x = earthquakes)) +
+    geom_histogram(binwidth = binwidth,
+                   fill = "lightblue", 
+                   alpha = 0.8, 
+                   color = "black") + 
+    geom_vline(aes(
+        xintercept = mean(earthquakes), 
+        color = "Mean"),
+        linetype = "solid", linewidth = 1) +
+    scale_color_manual(
+        name = NULL,
+        values = c("Mean" = "firebrick")
+    ) + 
+    theme_minimal() + 
+    labs(
+        x = "Number of Earthquakes per Day", 
+        y = "Frequency",
+        title = "Daily Earthquake Counts") +
+    annotate(
+        "text", x = x_bar, y = Inf, 
+        label = paste("Mean:", round(x_bar, 2)),
+        vjust = 2, hjust = -0.1, color = "firebrick"
+    )
+```
+
+## Histogram of Daily Earthquake Counts (cont.)
+
+TODO: MAYBE MOVE THIS TO THE BOXPLOTS PART SINCE ANOTHER QUESTION ASKS ABOUT OUTLIERS?    
+
+### To check unusually large daily counts: 
+
+```{r}
+#| eval: false
+
+# using iqr 
+q1 <- quantile(daily_counts_df$earthquakes, 0.25)
+q3 <- quantile(daily_counts_df$earthquakes, 0.75)
+iqr_value <- IQR(daily_counts_df$earthquakes)
+
+# bounds 
+upper <- q3 + 1.5 * iqr_value
+lower <- q1 - 1.5 * iqr_value
+
+outliers <- daily_counts_df %>%
+    filter(earthquakes > upper | earthquakes < lower) %>%
+    arrange(earthquakes)
+
+if (nrow(outliers) != 0) {
+    print(outliers)
+} else {
+    print("No outliers")
+}
+```
+
+```{r}
+#| echo: true
+#| output: true
+
+# get outliers 
+outliers <- boxplot.stats(daily_counts_df$earthquakes)$out
+
+# dates with outliers 
+dates_outliers <- daily_counts_df %>%
+    filter(earthquakes %in% outliers)
+dates_outliers
+```
+
+## Histogram of Daily Earthquake Counts (cont.)
+
+### Histogram's Consistency with Poisson Distribution 
+
+
+
+## Boxplot of Daily Counts 
+
+::: {.content-hidden when-format="beamer"}
+Part 5, Questions 18-21
+::: 
+
+```{r}
+#| eval: false
+
+# table for reference
+filtered_min_max_med_tab
+```
+
+```{r}
+#| eval: false
+
+# table for reference
+summary_stats_tab
+```
+
+```{r}
+
+# given r code
+boxplot(
+    daily_counts,
+    horizontal = TRUE,
+    col = "lightgreen",
+    main = "Daily Earthquake Counts",
+    xlab = "Number of Earthquakes per Day")
+
+# add mean and median, respectively
+abline(v = x_bar, col = "red", lwd = 2)
+abline(v = med, col = "blue", lwd = 2, lty = 2)
+
+legend(
+    "topright",
+    legend = c("Mean", "Median"),
+    col = c("red", "blue"),
+    lty = c(1, 2),
+    lwd = 2)
+```
+
+```{r}
+#| eval: false
+# modified boxplot using ggplot
+ggplot(daily_counts_df, aes(x = earthquakes)) +
+    geom_boxplot(fill = "lightblue", alpha = 0.8, outlier.color = "firebrick") +
+    theme_minimal() +
+    labs(
+        x = "Number of Earthquakes",
+        title = "Daily Earthquake Counts"
+    )
+```
+
+## Boxplot of Daily Counts (cont.)
+
+### Description
+
+TODO: ADD OUTLIERS HERE, ALSO INCLUDE MAX (to address q's 18, 19)
+
+The max number of earthquakes recorded in a single day was **480**. This is about 2 standard deviations away from the mean ($\bar{X} = 318.1$, $\sigma^2 = 5960.89$, $\sigma = 77.2$). However, it is higher than the upper fence ($Q3 = 427$). 
+
+## Observed and Expected Frequencies 
+
+::: {.content-hidden when-format="beamer"}
+Part 6, Questions 22-26
+::: 
+
+```{r}
+# observed and expected frequencies 
+observed <- table(daily_counts)
+k <- as.numeric(names(observed))
+expected <- dpois(k, lambda_hat) * length(daily_counts)
+
+comparison <- data.frame(
+    Count = k, 
+    Observed = as.numeric(observed), 
+    Expected = round(expected, 4)
+)
+```
+
+```{r}
+# get difference between observed and expected
+comparison <- comparison %>%
+    mutate(
+        Difference = Observed - Expected,
+        Abs_Difference = abs(Observed - Expected)
+    )
+
+# create table 
+comparison_tab <- comparison %>%
+    kable(
+        format = "latex",
+        booktabs = TRUE,
+        digits = 2,
+        align = c("l", "r")) %>%
+    kable_styling(
+        latex_options = "hold_position", position = "center"
+    )
+# comparison_tab # total of 30 rows, export cuts off, need to split
+
+comparison_grp1 <- comparison %>% slice(1:10)
+comparison_grp2 <- comparison %>% slice(11:20)
+comparison_grp3 <- comparison %>% slice(21:30)
+
+comparison_grp1_tab <- comparison_grp1 %>%
+    kable(
+        format = "latex",
+        booktabs = TRUE,
+        digits = 2,
+        align = c("l", "r"),
+        caption = "Observed vs Expected Frequencies (table 1/3)"
+    ) %>%
+    kable_styling(
+        latex_options = "hold_position", position = "center"
+    )
+comparison_grp1_tab
+```
+
+## Observed and Expected Frequencies (cont.)
+
+```{r}
+comparison_grp2_tab <- comparison_grp2 %>%
+    kable(
+        format = "latex",
+        booktabs = TRUE,
+        digits = 2,
+        align = c("l", "r"),
+        caption = "Observed vs Expected Frequencies (table 2/3)"
+    ) %>%
+    kable_styling(
+        latex_options = "hold_position", position = "center"
+    )
+comparison_grp2_tab
+```
+
+## Observed and Expected Frequencies (cont.)
+
+```{r}
+comparison_grp3_tab <- comparison_grp3 %>%
+    kable(
+        format = "latex",
+        booktabs = TRUE,
+        digits = 2,
+        align = c("l", "r"),
+        caption = "Observed vs Expected Frequencies (table 3/3)"
+    ) %>%
+    kable_styling(
+        latex_options = "hold_position", position = "center"
+    )
+comparison_grp3_tab
+```
+
+## Observed and Expected Frequencies (cont.)
+
+```{r}
+# Side-by-side Frequency Plot
+barplot(
+    rbind( as.numeric(observed), expected ), 
+    beside = TRUE,
+    col = c("steelblue","orange"), 
+    names.arg = k, 
+    legend.text = c( "Observed", "Poisson Expected" ), 
+    ylab = "Frequency",
+    main = "Observed vs Expected Frequencies" )
+```
+
+## Observed and Expected Frequencies (cont.)
+
+Under the Poisson model, the highest expected frequency was a count of 302 earthquakes in a day. 
+
+```{=latex}
+\vspace{1em}
+\hrule
+\vspace{1em}
+```
+
+```{r}
+#| echo: true
+#| output: true 
+comparison_df <- as.data.frame(comparison)
+freq_daily_count <- comparison_df %>% 
+    filter(Observed == max(Observed))
+freq_daily_count
+```
+
+## Observed and Expected Frequencies (cont.)
+
+Major differences between observed and expected frequencies:
+
+```{=latex}
+\vspace{1em}
+\hrule
+\vspace{1em}
+```
+
+```{r}
+major_diff <- comparison_df %>% 
+    arrange(desc(Abs_Difference)) %>% 
+    head(5)
+major_diff
+```
+
+```{r}
+# TODO: compare results with others
+major_diff <- comparison[order(-abs(comparison$Difference)), ][1:5, ]
+major_diff
+```
+
+## Observed and Expected Frequencies (cont.)
+
+TODO: REMAINING Q's 24-26 FOR PART 6 (DOUBLE CHECK)
+
+## Observed and Expected Frequencies (cont.)
+
+Using the Poisson PMF:
+
+$$ 
+P(X = k) = \frac{e^{-\lambda} \lambda^{k}}{k!}, k = 0, 1, 2,...
+$$
+where
+
+- $k =$ the highest observed frequency of 2 with an associated count of 302 earthquakes in a single day 
+
+- $\lambda = 318.1$ (sample mean) 
+
+```{r}
+expected <- dpois(k, lambda_hat) * length(daily_counts)
+probabilities <- dpois(freq_daily_count$Count, lambda = lambda_hat) 
+expected_results <- probabilities * length(daily_counts)
+expected_results
+```
+
+## Observed vs. Theoretical Probabilities
+
+```{r}
+# Probability Comparison Plot
+obs_prob <- observed / length(daily_counts)
+theo_prob <- dpois( k, lambda_hat )
+ 
+barplot(rbind( obs_prob, theo_prob ), 
+        beside = TRUE,
+        col = c("steelblue","orange"), 
+        names.arg = k,
+        legend.text = c( "Observed", "Poisson" ), 
+        ylab = "Probability",
+        main = "Observed vs Theoretical Probabilities" )
+```
+
+## Observed vs. Theoretical Probabilities (cont.)
+
+### Discussion About Plot
+
+The Poisson probabilities form a smooth bell-shaped curve with a mean of 318. The observed probabilities do not follow a smooth curve, appearing more flat and uniform in its shape. Each bar has the same height at around 0.03 across range with a sudden peak well over 0.06. 
+
+## Observed vs. Theoretical Probabilities (cont.)
+
+### Major Differences in Probabilities 
+
+```{=latex}
+\vspace{1em}
+\hrule
+\vspace{1em}
+```
+
+```{r}
+# create df 
+prob_df <- data.frame(
+    Count = comparison$Count,
+    Obs_Prob = round(comparison$Observed / length(daily_counts), 4),
+    Pois_Prob = dpois(comparison$Count, lambda = lambda_hat)
+)
+
+prob_df <- prob_df %>%
+    mutate(
+        Diff = round(Obs_Prob - Pois_Prob, 4),
+        Abs_Diff = round(abs(Obs_Prob - Pois_Prob), 4)
+    )
+
+prob_df_sort <- prob_df %>% arrange(desc(Abs_Diff))
+head(prob_df_sort, 5)
+```
+
+## Observed vs. Theoretical Probabilities (cont.)
+
+```{r}
+# Observed vs Expected Curves
+plot(k, observed, 
+     type = "b", pch = 19, col = "blue", 
+     xlab = "Earthquakes per Day", ylab = "Frequency",
+     main = "Observed vs Expected Frequencies" )
+lines(k, expected, type = "b", pch = 17, col = "red")
+legend("topright", 
+       legend = c("Observed","Expected" ),
+       col = c("blue","red"), 
+       pch = c(19,17))
+```
+
+## Observed vs. Theoretical Probabilities (cont.)
+
+TODO: MAYBE COMBINE WITH A PREVIOUS SLIDE FOR PRESENTATION 
+
+The observed distribution ($SD = 77.2$) appears more spread out than the Poisson distribution ($SD = 17.8$).
+
+Based on the predictions from the Poisson model, very large earthquake counts are more common. This means that the observed upper tail is heavier. 
+
+While the Poisson model captures the average level of daily earthquake activity, it does not capture the variability. The data shows a wider spread and heavier tails than a Poisson distribution with the same mean. 
+
+## Comparing Theory and Data 
+
+::: {.content-hidden when-format="beamer"}
+Part 8, Questions 32-36
+::: 
+
+For Poisson random variable, $E(X) = \lambda = Var(X)$.
+
+```{r}
+#| echo: true
+
+# Mean and Variance Comparison
+comp_mean_var <- data.frame(
+    Quantity = c("Mean", "Variance", "Standard Deviation"), 
+    Sample = c(mean(daily_counts), 
+               var(daily_counts),
+               sd(daily_counts)),
+    Theoretical = c(lambda_hat, lambda_hat, sqrt(lambda_hat))
+    )
+```
+
+```{r}
+#| output: true
+
+comp_mean_var_tab <- comp_mean_var %>%
+    kable(
+        format = "latex",
+        booktabs = TRUE,
+        digits = 2,
+        align = c("l", "r"),
+        # caption = "Comparing the Mean and Variance for Sample and Theoretical"
+    ) %>%
+    kable_styling(
+        latex_options = "hold_position", position = "center"
+    )
+comp_mean_var_tab
+```
+
+## Comparing Theory and Data (cont.)
+
+```{r}
+# use again for reference
+comp_mean_var_tab
+```
+
+- Both the sample mean and theoretical expected value $E(X)$ are in agreement with a value of $318.1$. 
+
+```{r}
+#| echo: false
+#| output: false
+
+dispersion_ratio <- var(daily_counts) / mean(daily_counts)
+dispersion_ratio
+
+diff_var <- var(daily_counts) - lambda_hat
+diff_var
+```
+
+- The sample variance is $5960.89$, while the theoretical Poisson variance is $318.1$. The sample variance is nearly 19 times higher than the theoretical value. Additionally, this value is far greater than the sample mean. 
+
+- Because the variance is greater than the mean (variance-to-mean ratio of 18.74), there is strong evidence of overdispersion in this dataset 
+
+## Comparing Theory and Data (cont.) 
+
+### Departures from Poisson Assumptions 
+
+- Earthquakes are **not independent**: Aftershocks and swarms cluster in time, producing busts of high-count days 
+
+- The **rate is not constant**: Seismic activity changes over time, and reporting rate changes with network coverage and magnitude thresholds 
+
+- Large mainshocks trigger many dependent events, which inflates the variance 
+
+- Partial days at the start and end of the 30-day window and data-reporting delays also add variability 
+
+## Probability Calculations
+
+::: {.content-hidden when-format="beamer"}
+Part 9, Questions 37-41
+::: 
+
+```{r}
+# Example Probability Calculations
+# P(X = 50)
+event1 <- dpois(50, lambda_hat)
+
+# P(X <= 50)
+event2 <- ppois(50, lambda_hat)
+
+# P(X > 50)
+event3 <- 1 - ppois(50, lambda_hat)
+
+# P(40 <= X <= 60)
+event4 <- ppois(60, lambda_hat) - ppois(39, lambda_hat)
+
+prob_calc <- data.frame(
+    Event = c(
+        "P(X = 50)",
+        "P(X <= 50)",
+        "P(X > 50)",
+        "P(40 <= X <= 60)"
+    ),
+    Probability = c(
+        # round(event1, 3), 
+        # round(event2, 3), 
+        # round(event3, 3), 
+        # round(event4, 3)
+        event1, event2, event3, event4
+        )
+)
+prob_calc
+
+prob_calc_tab <- prob_calc %>%
+    kable(
+        format = "latex",
+        booktabs = TRUE,
+        align = c("l", "r")
+    ) %>%
+    kable_styling(
+        latex_options = "hold_position", position = "center"
+    )
+prob_calc_tab
+```
+## Probability Calculations (cont.)
+
+### Interpretation 
+
+```{=latex}
+\vspace{1em}
+\hrule
+\vspace{1em}
+```
+
+```{r}
+prob_calc
+```
+
+```{=latex}
+\vspace{1em}
+\hrule
+\vspace{1em}
+```
+
+The probability of the number of earthquakes per day is nearly zero when $P(X = 50)$, $P(X \le 50)$, and $P(40 \le X \le 60)$. 
+
+In the case of $P(X > 50)$, it is certain that more than 50 earthquakes will occur in a day under this Poisson model with $\hat{\lambda} = 318.1$.
+
+TODO: INCLUDE THIS PART FROM MARK: 
+
+These probabilities show that 40 to 60 earthquakes is not a typical daily count for this dataset. Since the mean is 318, a Poisson day would be expected to fall roughly within 282 to 354 earthquakes. The data,however, include days as low as 1, which the Poisson model considers extremely unlikely. This is another sign that the Poisson model underestimates the spread of the real data.
+
+## Model Evaluation 
+
+TODO: SUMMARY OF RESULTS AND OBSERVATIONS 
+
+<!-- Part 10, Questions 42-48 -->
+
+::: {.columns}
+
+::: {.column width="50%"}
+Supporting Poisson Model
+
+```{=latex}
+\vspace{1em}
+\hrule
+\vspace{1em}
+```
+
+- Data are counts of discrete events per fixed time interval
+
+- Estimate mean as reasonable center: Theo. peak is around 320, obs. is near 322 
+
+- Distribution is unimodal and roughly bell-shaped
+:::
+
+::: {.column width="50%"}
+Against Poisson Model
+
+```{=latex}
+\vspace{1em}
+\hrule
+\vspace{1em}
+```
+
+- Overdispersion: Variance is 18.7 times the mean ($\bar{X} = 318.1$, $\sigma^2 = 5960.9$)
+
+- Sample standard deviation is 4.3 times larger than Poisson model 
+
+- Extreme outliers in boxplot than what Poisson allows 
+
+- Earthquakes are clustered through aftershocks and swarms, violating independence
+:::
+
+:::
+
+
+## Model Evaluation (cont.)
+
+TODO: INCORPORATE NUMERIC AND GRAPHICAL EVIDENCE BEFORE THE VERDICT PART; REFER BACK TO PREVIOUS SLIDES (ADD PLOTS BACK HERE)
+
+### Histogram 
+
+Partial support: Shape is single-peaked, but the spread and tail are wider than a Poisson model with the same mean. 
+
+### Frequency Comparisons 
+
+No support: Observed probabilities deviate from expected values, with more days in the tails and fewer near the peak than what the Poisson model predicts. 
+
+### Probability Comparisons 
+
+No support: Observed probabilities are lower around the center, and higher in the tails than the Poisson curve. 
+
+### Verdict
+
+Poisson is not a suitable model for daily earthquake counts. It fits the mean, but does not capture the variability. 
+
+## Reflection
+
+::: {.content-hidden when-format="beamer"}
+Part 11, Questions 42-48
+::: 
+
+### Practical Conclusions 
+
+- Risk assessments and planning: May underestimate 
+
+FROM MARK: Practical conclusions: the average daily rate (about 318 per day) is
+a useful summary, but a plain Poisson model understates the variability
+and the probability of extremely busy days. Using it for risk or resource
+planning would underestimate how often unusually high-activity days occur.
+
+### Earthquake Characters vs. Poisson Process Assumptions
+
+- Aftershocks and swarms violate independence 
+
+- Non-constant rate over time: Changing activity, magnitude thresholds, network changes, triggered events
+
+## Reflection (cont.) 
+
+### Alternative Models 
+
+Aftershocks/swarms --> Main issue 
+
+Decluster them? Filter magnitude 
+Defining "day" --> Timezones, considering how recorded earthquakes are global events
+
+### Key Takeaways 
+
+Poisson is a good start for count data with time intervals, but further assessements is required to validate model fit: Diagnostic plots and exploratory analysis to observe the variance (overdisperion) and skewedness (heavy tails), numeric comparisons 
+
