@@ -1,11 +1,12 @@
-# ma551-project
-MA551 Intro to Probability Theory | Fall 2026 | Data: USGS Earthquakes 
+# MA551 Project
 
-## Setup 
+MA551 Intro to Probability Theory \| Fall 2026 \| Data: USGS Earthquakes
 
-Need to have [Quarto](https://quarto.org/docs/get-started/) and [Latex](https://www.latex-project.org/get/)
+## Setup
 
-## Docs 
+Need to have [Quarto](https://quarto.org/docs/get-started/) and [Latex](https://www.latex-project.org/get/) installed on local machine
+
+## Docs
 
 - [Quarto](https://quarto.org/docs/guide/)
 - [Latex](https://www.latex-project.org/get/)
