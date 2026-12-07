@@ -194,7 +194,7 @@ In this context, $\lambda$ describes the estimated mean (expected) number of ear
 
 The data shows that on average, there were about **318.1** earthquakes around the world recorded by USGS from Nov 4 to Dec 4, 2026.
 
-## Summary Statistics: Totals
+## Summary Statistics 
 
 ::: {.content-hidden when-format="beamer"}
 Part 3, Questions 9-12
@@ -227,6 +227,9 @@ daily_counts_df_tab <- daily_counts_df %>%
 daily_counts_df_tab
 ```
 
+
+### Total Days and Earthquakes
+
 ```{r}
 #| echo: false
 #| output: true
@@ -246,26 +249,32 @@ totals_tab <- totals %>%
         format = "latex",
         booktabs = TRUE,
         col.names = NULL,
-        align = c("l", "r"),
-        caption = "Total \\# of Days and Earthquakes") %>%
+        align = c("l", "r")
+        ) %>%
     kable_styling(
         latex_options = "scale_down", position = "center"
     )
 totals_tab
 ```
 
-## Sample Mean, Variance, and Standard Deviation
+\vspace{1.5em}
 
+### Sample Mean, Variance, Standard Deviation
+
+::::: columns
+::: column
 ```{r}
 #| echo: true
 #| output: true 
 
-# sample mean, variance, standard deviation
+# sample mean, variance, sd
 sample_mean <- mean(daily_counts)
 sample_var <- var(daily_counts)
 sample_sd <- sd(daily_counts)
 ```
+:::
 
+::: column
 ```{r}
 #| echo: false
 #| output: true
@@ -282,23 +291,17 @@ summary_stats_tab <- summary_stats %>%
         digits = 3,
         col.names = c("Statistic", "Value"),
         align = c("l", "r"),
-        caption = "Summary Statistics") %>%
+        # caption = "Summary Statistics"
+        ) %>%
     kable_styling(
         latex_options = "scale_down", position = "center"
     )
 summary_stats_tab
 ```
+:::
+:::::
 
-```{r}
-#| eval: false
-
-# gt doesn't work when rending qmd to beamer pdf 
-gt(summary_stats) %>% tab_header(
-    title = "Summary Statistics"
-)
-```
-
-## Min, Max, Median, Qartiles
+## Min, Max, Median, Quartiles
 
 ### Five-Number Summary
 
