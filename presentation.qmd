@@ -3,7 +3,7 @@ title: "Project 1: Modeling Daily Earthquake Counts with a Poisson Distribution"
 subtitle: "MA551 - Intro. to Probability Theory (Fall 2026)"
 author: "Group 1: Naomi, Mark, Dannika, Tim"
 shortauthor: "Group 1: Naomi, Mark, Dannika, Tim"
-institute: "University of Guam | Data Science"
+institute: "University of Guam | Data Science" 
 format: 
     beamer:
         colortheme: whale
@@ -64,15 +64,11 @@ In this study, the **event** is the number of earthquakes around the world recor
 
 We define the **random variable** $X$ as the number of earthquakes recorded worldwide in a single day. The support of $X$ is $0, 1, 2, ...$
 
-## Understanding the Data (cont.)
-
-### The Poisson Distribution
+## The Poisson Distribution
 
 The Poisson distribution models the number of events that occur within a fixed time interval when events occur at some average rate and the number of events occurring in non-overlapping time intervals is independent.
 
-## Understanding the Data (cont.)
-
-### Poisson Model Assumptions
+## Poisson Model Assumptions
 
 - **Events occur one at a time**. The probability of two distinct earthquakes happening at the exact same instant is essentially zero
 - **Events occur independently**. *Caveat*: Major, separate earthquakes are independent, aftershocks are triggered by a main earthquake and cluster together in time
@@ -196,7 +192,7 @@ In this context, $\lambda$ describes the estimated mean (expected) number of ear
 
 The data shows that on average, there were about **318.1** earthquakes around the world recorded by USGS from Nov 4 to Dec 4, 2026.
 
-## Summary Statistics
+## Summary Statistics: Totals
 
 ::: {.content-hidden when-format="beamer"}
 Part 3, Questions 9-12
@@ -209,8 +205,6 @@ Part 3, Questions 9-12
 
 12\. Summarize the distribution of daily counts using the five-number summary.
 :::
-
-### Totals
 
 ```{r}
 #| echo: false
@@ -834,11 +828,17 @@ One possible explanation is that earthquakes may occur in clusters due to afters
 Part 6, Question 26
 :::
 
-Based on the observed and expected frequency plots, the Poisson distribution does not appear to fit the data well.
+**No, the Poisson distribution does not appear to fit the data well.**
 
 The expected frequencies form a narrow, approximately symmetric distribution centered around 318 earthquakes. In comparison, the observed frequencies are distributed across a much wider range of daily earthquake counts.
 
 The observed distribution includes several large daily counts that fall outside the range where most of the expected Poisson frequencies are concentrated. This suggests that the model does not adequately capture the variability of the observed earthquake counts.
+
+## Poisson Model Fit with Data (cont.)
+
+::: {.content-hidden when-format="beamer"}
+Part 6, Question 26 (cont.)
+:::
 
 Although the observed frequencies are relatively sparse because the sample contains only 31 dates, the wider spread and occurrence of extreme counts provide evidence that the Poisson distribution may not be an appropriate model for this dataset.The observed probability distribution is more widely dispersed than the theoretical Poisson probability distribution. The theoretical probabilities are concentrated around the estimated mean of 318.10 earthquakes, while the observed probabilities extend across a wider range of daily earthquake counts.
 
@@ -906,7 +906,7 @@ prob_df <- data.frame(
 prob_df <- prob_df %>%
     mutate(
         Diff = round(Obs_Prob - Pois_Prob, 4),
-        Abs_Diff = round(abs(Obs_Prob - Pois_Prob), 4)
+        Abs_Diff = round(abs(Obs_Prob - Pois_Prob),8)
     )
 
 prob_df_sort <- prob_df %>% arrange(desc(Abs_Diff))
@@ -1013,6 +1013,9 @@ large_count_comparison_tab
 \vspace{1em}
 
 ```{r}
+#| echo: false
+#| output: false
+
 # ratio of observed to theoretical probability
 observed_large / theoretical_large
 ```
@@ -1359,7 +1362,7 @@ No support: Observed probabilities are lower around the center, and higher in th
 
 Poisson is not a suitable model for daily earthquake counts. It fits the mean, but does not capture the variability.
 
-## Reflection 
+## Reflection
 
 ::: {.content-hidden when-format="beamer"}
 Part 11, Questions 49-52
