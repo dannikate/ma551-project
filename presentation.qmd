@@ -1,8 +1,8 @@
 ---
 title: "Project 1: Modeling Daily Earthquake Counts with a Poisson Distribution"
 subtitle: "MA551 - Intro. to Probability Theory (Fall 2026)"
-author: "Group 1: Naomi, Mark, Dannika, Tim"
-shortauthor: "Group 1: Naomi, Mark, Dannika, Tim"
+author: "Group 1: Timothy Aguilar, Mark Ira Galang, Naomi Parke & Dannika Kate Valerio"
+shortauthor: "Group 1: Timothy, Mark, Naomi & Dannika"
 institute: "University of Guam | Data Science" 
 format: 
     beamer:
@@ -194,7 +194,7 @@ In this context, $\lambda$ describes the estimated mean (expected) number of ear
 
 The data shows that on average, there were about **318.1** earthquakes around the world recorded by USGS from Nov 4 to Dec 4, 2026.
 
-## Summary Statistics 
+## Summary Statistics
 
 ::: {.content-hidden when-format="beamer"}
 Part 3, Questions 9-12
@@ -226,7 +226,6 @@ daily_counts_df_tab <- daily_counts_df %>%
     )
 daily_counts_df_tab
 ```
-
 
 ### Total Days and Earthquakes
 
@@ -749,13 +748,75 @@ E_x = nP(X = x)
 $$
 
 ```{r}
-observed_mode <- comparison[
+### Part 6-8 set up ###
+
+# Sample statistics
+n <- length(daily_counts)
+sample_mean <- mean(daily_counts)
+sample_variance <- var(daily_counts)
+sample_sd <- sd(daily_counts)
+
+# Include observed and unobserved count categories
+k <- 0:max(daily_counts, qpois(0.999, lambda_hat))
+
+# Observed and expected frequencies
+observed <- as.numeric(
+    table(factor(daily_counts, levels = k))
+)
+
+expected <- dpois(k, lambda_hat) * n
+
+# Frequency comparison
+comparison_df <- data.frame(
+    Count = k,
+    Observed = observed,
+    Expected = expected,
+    Difference = observed - expected,
+    Absolute_Difference = abs(observed - expected)
+)
+
+# Probability comparison
+obs_prob <- observed / n
+theo_prob <- dpois(k, lambda_hat)
+
+prob_comparison <- data.frame(
+    Count = k,
+    Observed = obs_prob,
+    Theoretical = theo_prob,
+    Absolute_Difference = abs(obs_prob - theo_prob)
+)
+
+# Theoretical statistics
+theoretical_mean <- lambda_hat
+theoretical_variance <- lambda_hat
+theoretical_sd <- sqrt(lambda_hat)
+
+# Large daily earthquake counts
+Q3 <- quantile(daily_counts, 0.75)
+large_threshold <- floor(Q3)
+
+observed_large <- mean(daily_counts > large_threshold)
+
+theoretical_large <- ppois(
+  large_threshold,
+  lambda_hat,
+  lower.tail = FALSE
+)
+
+# Dispersion ratio
+dispersion_ratio <- sample_variance / sample_mean
+```
+
+```{r}
+observed_mode <- comparison_df[
     observed == max(observed), 1:3
 ]
+# observed_mode
 
-expected_mode <- comparison[
+expected_mode <- comparison_df[
     expected == max(expected), 1:3
 ]
+# expected_mode
 
 mode_table <- rbind(observed_mode, expected_mode)
 
@@ -768,6 +829,7 @@ mode_table <- data.frame(
     ),
     mode_table
 )
+# mode_table
 
 # knitr::kable(mode_table, digits = 4)
 kable(
@@ -1602,15 +1664,15 @@ Against Poisson Model
 
 ### Histogram
 
-Partial support: Shape is single-peaked, but the spread and tail are wider than a Poisson model with the same mean.
+**Partial support**: Shape is single-peaked, but the spread and tail are wider than a Poisson model with the same mean.
 
 ### Frequency Comparisons
 
-No support: Observed probabilities deviate from expected values, with more days in the tails and fewer near the peak than what the Poisson model predicts.
+**No support**: Observed probabilities deviate from expected values, with more days in the tails and fewer near the peak than what the Poisson model predicts.
 
 ### Probability Comparisons
 
-No support: Observed probabilities are lower around the center, and higher in the tails than the Poisson curve.
+**No support**: Observed probabilities are lower around the center, and higher in the tails than the Poisson curve.
 
 ### Verdict
 
@@ -1646,21 +1708,337 @@ Part 11, Questions 49-52
 
 \vspace{.5em}
 
-- Clustering: Aftershocks and swarms violate independence
+- **Clustering**: Aftershocks and swarms violate independence
 
-- Non-constant rate over time: Changing activity, magnitude thresholds, network changes, triggered events
+- **Non-constant rate over time**: Changing activity, magnitude thresholds, network changes, triggered events
 
-## Alternative Models
+## Model Suggestions 
 
-SOME NOTES / CONSIDERATIONS?
+::: callout-important
+### Main Issue
 
-Aftershocks/swarms --\> Main issue
+Aftershocks and earthquake swarms are clustered
+:::
 
-Decluster them? Filter magnitude Defining "day" --\> Timezones, considering how recorded earthquakes are global events
+**Approach**:
 
-- Poisson might still be a good model
+Define $X$ as the mainshocks (the biggest event, earthquakes of higher magnitude)
 
-- Maybe some data aggregation or some grouping prior to fitting to model
+Reshape the data to decluster earthquakes using a declustering algorithm$^{1}$:
+
+- Find the biggest event (mainshock)
+
+- Filter out smaller events within days or distance (km)
+
+\vspace{.5em}
+\hrule
+
+$^{1}$: Gardner, J.K., & Knopoff, L. (1974). Is the sequence of earthquakes in Southern California, with aftershocks removed, Poissonian? *Bulletin of the Seismological Society of America*, 64(5), 1363-1376.
+
+```{r}
+#| echo: false
+#| output: false 
+
+library(dplyr)
+
+# ======== Preliminary ========
+mag_min  <- 5.0 # this is our filter
+start_d  <- as.Date("2025-12-01")
+end_d    <- as.Date("2026-12-01") # from Dec 1 2025, to Nov 30 2026
+windows  <- data.frame(days = c(10, 30, 60), km = c(50, 100, 200)) # decluster settings to compare
+
+# ======== downloading te data ========
+file <- paste0("eq_M", mag_min, "_", start_d, "_to_", end_d - 1, ".csv")
+
+if (file.exists(file)) {
+    eq <- read.csv(file)
+} else {
+    month_starts <- seq(start_d, end_d, by = "month")
+    eq_list <- list()
+    for (i in seq_len(length(month_starts) - 1)) {
+        s <- month_starts[i]
+        e <- month_starts[i + 1]
+        url <- paste0(
+            "https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv",
+            "&minmagnitude=", mag_min, "&orderby=time-asc",
+            "&starttime=", s, "&endtime=", e
+        )
+        message("Downloading: ", s, " to ", e - 1)
+        tryCatch(
+            eq_list[[i]] <- read.csv(url),
+            error = function(err) warning("Failed: ", s, " - ", conditionMessage(err))
+        )
+    }
+    eq <- bind_rows(eq_list)
+    write.csv(eq, file, row.names = FALSE)
+}
+
+# ======== cleaning  ========
+eq <- eq[!is.na(eq$mag) & eq$mag >= mag_min, ] # filter only magnitudes > 5.0
+
+# add two new columns to count the # of earthquakes in that day
+eq$time <- as.POSIXct(eq$time, format = "%Y-%m-%dT%H:%M:%OS", tz = "UTC")
+eq$date <- as.Date(eq$time)
+all_days <- seq(start_d, end_d - 1, by = "day")
+cat("Total events:", nrow(eq), " | days:", length(all_days), "\n\n")
+
+count_days <- function(dates) {
+    as.numeric(table(factor(dates, levels = as.character(all_days))))
+}
+```
+
+## Declustering Method: Gardner & Knopoff (1974)  {.smaller}
+
+```{r}
+#| echo: false
+#| output: false
+#| eval: true
+
+# THIS IS THE CHUNK THAT WILL RUN WHEN RENDERING 
+
+# ======== Declustering algorithm: Gardner-Knopoff method ========
+
+# First, we want to find the biggest event. 
+# Biggest event first = mainshock. Remove smaller events within `days` and `km`.
+simple_decluster <- function(df, days, km) {
+    # parameters is the dataframe (df), days and km from the algorithm
+    # Takes the catalog and one fixed time window (days) and distance window (km). 
+    
+    # Sorts events from largest to smallest magnitude, breaking ties by time.
+    df  <- df[order(-df$mag, df$time), ]
+    
+    # Setup, need this to count events 
+    n   <- nrow(df) 
+    t   <- as.numeric(df$time) / 86400
+    lat <- df$latitude  * pi / 180
+    lon <- df$longitude * pi / 180
+    
+    # Every event starts as "kept." Events get flipped to FALSE when identified as aftershocks.
+    keep <- rep(TRUE, n)
+    
+    # Loop through events from largest to smallest. 
+    for (i in seq_len(n)) {
+        # If event i was already removed as an aftershock, it is skipped and its own window is never applied.
+        if (!keep[i]) next
+        
+        # Finds candidate aftershocks of event i. It requires the candidate to:
+        # - still be kept (keep),
+        # - be smaller than i (seq_len(n) > i
+        # - fall within days of event i (abs(t - t[i]) <= days).
+        j <- which(keep & seq_len(n) > i & abs(t - t[i]) <= days)
+        
+        # If nothing is within the time window, move on.
+        if (length(j) == 0) next
+        
+        # gives the distance in km between event i and each candidate
+        angle <- sin((lat[j] - lat[i]) / 2)^2 +
+            cos(lat[i]) * cos(lat[j]) * sin((lon[j] - lon[i]) / 2)^2
+        dist <- 2 * 6371 * asin(pmin(1, sqrt(angle)))    
+        
+        # Candidates within km of event i (and already within days) are flagged as aftershocks.
+        keep[j[dist <= km]] <- FALSE
+    }
+    # Returns only the surviving events
+    df[keep, ]
+}
+```
+
+::: content-hidden
+**THE FOLLOWING R CODE CHUNKS ARE FOR DISPLAY DURING PRESENTATION**
+:::
+
+```{r}
+#| echo: true
+#| output: false
+#| eval: false
+
+# First, we want to find the biggest event. 
+# Biggest event first = mainshock. Remove smaller events within `days` and `km`.
+simple_decluster <- function(df, days, km) {
+    # parameters is the dataframe (df), days and km from the algorithm
+    # Takes the catalog and one fixed time window (days) and distance window (km). 
+    
+    # Sorts events from largest to smallest magnitude, breaking ties by time.
+    df  <- df[order(-df$mag, df$time), ]
+    
+    # Setup, need this to count events 
+    n   <- nrow(df) 
+    t   <- as.numeric(df$time) / 86400
+    lat <- df$latitude  * pi / 180
+    lon <- df$longitude * pi / 180
+# continued...
+```
+
+## Declustering Method: Gardner & Knopoff (1974) - cont.
+
+::: content-hidden
+**THE FOLLOWING R CODE CHUNKS ARE FOR DISPLAY DURING PRESENTATION** \
+*continuation of previous code chunk*
+:::
+
+```{r}
+#| echo: true
+#| output: false
+#| eval: false
+
+# Every event starts as "kept." Events get flipped to FALSE when identified as aftershocks.
+keep <- rep(TRUE, n)
+
+# Loop through events from largest to smallest. 
+for (i in seq_len(n)) {
+    # If event i was already removed as an aftershock, it is skipped and 
+    # its own window is never applied.
+    if (!keep[i]) next
+    
+    # Finds candidate aftershocks of event i. It requires the candidate to:
+    # - still be kept (keep),
+    # - be smaller than i (seq_len(n) > i
+    # - fall within days of event i (abs(t - t[i]) <= days).
+    j <- which(keep & seq_len(n) > i & abs(t - t[i]) <= days)
+    # continued... 
+```
+
+## Declustering Method: Gardner & Knopoff (1974) - cont.
+
+::: content-hidden
+**THE FOLLOWING R CODE CHUNKS ARE FOR DISPLAY DURING PRESENTATION** \
+*continuation of previous code chunk*
+:::
+
+```{r}
+#| echo: true
+#| output: false
+#| eval: false
+
+# If nothing is within the time window, move on.
+if (length(j) == 0) next
+
+# gives the distance in km between event i and each candidate
+angle <- sin((lat[j] - lat[i]) / 2)^2 +
+    cos(lat[i]) * cos(lat[j]) * sin((lon[j] - lon[i]) / 2)^2
+dist <- 2 * 6371 * asin(pmin(1, sqrt(angle)))    
+
+# Candidates within km of event i (and already within days) are flagged 
+# as aftershocks.
+keep[j[dist <= km]] <- FALSE
+} # End of for-loop
+    
+    df[keep, ] # Returns only the surviving events
+} # End of simple_cluster function 
+```
+
+## Dispersion Test 
+
+$D$ follows a chi-square with $n - 1$ df if the data are Poisson.
+
+```{r}
+# Do some stats to find how well it fits
+
+# Start the list with the raw (not declustered) daily counts
+daily_list <- list(Raw = count_days(eq$date))
+
+# For each row of `windows`, decluster the catalog and count mainshocks per day
+for (r in seq_len(nrow(windows))) {
+    ms <- simple_decluster(eq, windows$days[r], windows$km[r])   # mainshocks only
+    name <- paste0(windows$days[r], "d/", windows$km[r], "km")   # e.g. "30d/100km"
+    daily_list[[name]] <- count_days(ms$date)  # counts per day, zeros included
+}
+
+means <- sapply(daily_list, mean)
+vars  <- sapply(daily_list, var)
+
+# dispersions
+disp <- vars / means
+
+# # dispersion test: D follows a chi-square with n - 1 df if the data are Poisson
+n <- length(daily_list[[1]])            # number of days (same for every series)
+D <- (n - 1) * disp
+p_over <- pchisq(D, n - 1, lower.tail = FALSE)   # small p = still overdispersed
+
+# put it all in one table
+disp_table <- data.frame(series = names(daily_list), mean = round(means, 3),
+                         variance = round(vars, 3), var_over_mean = round(disp, 3), p_overdisp = round(p_over, 3),
+                         row.names = NULL)
+# print(disp_table)
+
+```
+
+```{r}
+# display dispersion test results 
+kable(
+    disp_table,
+    format = "latex",
+    booktabs = TRUE,
+    align = c("l", "r")
+    ) %>%
+kable_styling(
+        latex_options = "scale_down", position = "center"
+    )
+```
+
+## Histograms: Raw vs Declustered Data 
+
+```{r}
+#| fig-width: 6.5
+#| fig-height: 3
+#| fig-align: center
+
+chosen = 3 # 3 is 60days/200km
+dc_name <- names(daily_list)[chosen + 1] # name of the declustered series to plot
+
+# ---- Raw histogram with Poisson overlay ----
+x <- daily_list$Raw
+n <- length(x)# number of days
+vals <- 0:max(x) # possible counts: 0, 1, 2, ...
+expected <- dpois(vals, mean(x)) * n # expected number of days for each count
+h <- hist(x, breaks = seq(-0.5, max(x) + 0.5, by = 1), plot = FALSE)
+
+# par(mfrow = c(1, 2)) # two plots side by side
+
+par(mfrow = c(1, 2), mar = c(4, 4, 1, 1), mgp = c(2.2, 0.7, 0), cex = 0.85)
+
+hist(x, breaks = h$breaks, # freq = TRUE (default) plots counts of days
+     col = "steelblue", border = "white",
+     ylim = c(0, max(h$counts, expected) * 1.1), # leave room for the red curve
+     xlab = "Events per day", ylab = "Number of days",
+     main = paste0("Raw Mag ≥ ", mag_min))
+lines(vals, expected, col = "red", lwd = 2, type = "o", pch = 16)
+
+# ---- Declustered histogram with Poisson overlay ----
+x <- daily_list[[dc_name]]
+n <- length(x)
+vals <- 0:max(x)
+expected <- dpois(vals, mean(x)) * n
+h <- hist(x, breaks = seq(-0.5, max(x) + 0.5, by = 1), plot = FALSE)
+
+hist(x, breaks = h$breaks,
+     col = "steelblue", border = "white",
+     ylim = c(0, max(h$counts, expected) * 1.1),
+     xlab = "Events per day", ylab = "Number of days",
+     main = paste0("Declustered (", dc_name, ")"))
+lines(vals, expected, col = "red", lwd = 2, type = "o", pch = 16)
+
+# par(mfrow = c(1, 1)) # back to one plot at a time
+par(mfrow = c(1, 1), mar = c(4, 4, 1, 1), mgp = c(2.2, 0.7, 0))
+```
+
+## Time Series
+
+Plot to show where the clusters existed:
+
+```{r}
+#| fig-width: 6.5
+#| fig-height: 3
+#| fig-align: center
+
+# ---- Time series: shows where the clusters were ----
+plot(all_days, daily_list$Raw, type = "h", col = "grey60",
+     xlab = "Date", ylab = "Events per day",
+     main = paste0("Daily counts, Mag ≥ ", mag_min))
+lines(all_days, daily_list[[dc_name]], type = "h", col = "steelblue")
+legend("topright", c("Removed (aftershocks)", "Mainshocks kept"),
+       col = c("grey60", "steelblue"), lwd = 2, bty = "n")
+```
 
 ## Key Takeaways
 
